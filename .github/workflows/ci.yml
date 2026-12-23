@@ -27,11 +27,11 @@ jobs:
       - name: Construir imagem do serviço
         run: docker build -t dgcar/identity-service:ci .
       - name: Validar manifestos Kubernetes
-        run: >-
-          docker run --rm -v "${{ github.workspace }}/k8s:/manifests:ro"
-          --entrypoint sh ghcr.io/yannh/kubeconform:v0.6.7 -c
-          'find /manifests -type f ! -name "*-patch.yaml" -print0 |
-          xargs -0 kubeconform -strict -summary'
+        run: |
+          manifests=$(find k8s -type f -name '*.yaml' ! -name '*-patch.yaml' -printf '/manifests/%P ')
+          test -n "$manifests"
+          docker run --rm -v "${{ github.workspace }}/k8s:/manifests:ro" \
+            ghcr.io/yannh/kubeconform:v0.6.7 -strict -summary $manifests
       - name: Publicar relatórios
         if: always()
         uses: actions/upload-artifact@v4
