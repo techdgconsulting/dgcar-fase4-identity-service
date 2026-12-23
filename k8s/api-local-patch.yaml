@@ -1,0 +1,20 @@
+spec:
+  template:
+    spec:
+      containers:
+        - name: identity
+          ports:
+            - {name: http, containerPort: 8082}
+          env:
+            - {name: IDENTITY_HTTP_LOCAL, value: "true"}
+            - {name: IDENTITY_HTTP_BIND, value: "0.0.0.0"}
+            - {name: IDENTITY_CUSTOMER_URL, value: "http://customer:8083"}
+            - {name: IDENTITY_PRIVATE_KEY_FILE, value: /var/run/identity/private.pem}
+            - {name: IDENTITY_ISSUER, value: identity-local}
+            - {name: IDENTITY_AUDIENCE, value: dgcar-local}
+            - {name: IDENTITY_KEY_ID, value: teste}
+          volumeMounts:
+            - {name: chave-identity, mountPath: /var/run/identity, readOnly: true}
+      volumes:
+        - name: chave-identity
+          secret: {secretName: identity-chave-privada}

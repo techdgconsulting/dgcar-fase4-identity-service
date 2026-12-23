@@ -1,0 +1,188 @@
+openapi: 3.0.3
+info:
+  title: Identity Service — API local
+  version: 0.1.0
+  description: |
+    API de sessão e provisionamento autenticado. A escuta é configurável; distribuição
+    de chaves, revogação e proteção de transporte dependem do ambiente de implantação.
+servers:
+  - url: http://127.0.0.1:8082
+paths:
+  /v1/sessoes/cliente:
+    post:
+      summary: Autentica cliente por CPF e senha
+      description: O login da conta cliente deve ter sido previamente provisionado com os 11 dígitos do CPF. Novos provisionamentos conferem o documento no Customer; contas anteriores precisam de conciliação. Requer projeção de status ativo e transporte protegido.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [cpf, senha]
+              properties:
+                cpf: {type: string, maxLength: 120, description: CPF com ou sem formatação; os dígitos verificadores são validados.}
+                senha: {type: string, maxLength: 1024, format: password}
+      responses:
+        '200': {description: Token de acesso assinado; mesmo formato de /v1/sessoes.}
+        '400': {description: Requisição ou CPF inválido.}
+        '401': {description: Credenciais inválidas ou conta indisponível.}
+        '413': {description: Corpo excede o limite.}
+        '415': {description: Tipo de conteúdo inválido.}
+        '503': {description: Serviço temporariamente indisponível.}
+  /v1/senha:
+    post:
+      summary: Troca a própria senha mediante a credencial atual
+      description: Exige conta ativa e desbloqueada e, para clientes, projeção de status ativo. Não revoga tokens já emitidos. Requer TLS e controle de taxa no ambiente de implantação.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [login, senhaAtual, novaSenha]
+              properties:
+                login: {type: string, minLength: 1, maxLength: 120}
+                senhaAtual: {type: string, maxLength: 1024, format: password}
+                novaSenha: {type: string, minLength: 12, maxLength: 1024, format: password}
+      responses:
+        '200': {description: Senha alterada e auditoria registrada.}
+        '400': {description: Requisição ou nova senha inválida.}
+        '401': {description: Credenciais inválidas ou conta indisponível.}
+        '413': {description: Corpo excede o limite.}
+        '415': {description: Tipo de conteúdo inválido.}
+        '503': {description: Serviço temporariamente indisponível; nenhuma alteração é confirmada em falha de auditoria.}
+  /v1/contas/{contaId}/provisionamento:
+    get:
+      summary: Consulta auditoria de provisionamento de uma conta
+      description: Exclusivo de gestor ativo. Retorna identificadores da conta e do responsável e instante de criação, sem credenciais. Contas anteriores ou inicializadas por bootstrap podem não possuir registro.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: contaId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Registro de provisionamento.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  contaId: {type: string, format: uuid}
+                  responsavelId: {type: string, format: uuid}
+                  criadoEm: {type: string, format: date-time}
+                  origem: {type: string, enum: [NOVA, LEGADO_BCRYPT]}
+        '400': {description: Identificador ou parâmetro inválido.}
+        '401': {description: Token ausente, inválido ou sem perfil de gestor.}
+        '403': {description: Gestor inexistente, inativo ou bloqueado.}
+        '404': {description: Registro não encontrado.}
+        '503': {description: Serviço temporariamente indisponível.}
+  /v1/contas/importacoes:
+    post:
+      summary: Importa uma credencial BCrypt legada por gestor ativo
+      description: Operação individual de migração. Para CLIENTE exige login com 11 dígitos do CPF e consulta ao Customer com autorização do gestor; divergência impede a importação. Exige transporte protegido. Não retorna o hash.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [login, senhaHash, perfil]
+              properties:
+                login: {type: string, minLength: 1, maxLength: 120}
+                senhaHash: {type: string, format: password, description: Hash BCrypt versão 2a, 2b ou 2y com custo entre 4 e 14.}
+                perfil: {type: string, enum: [ATENDENTE, MECANICO, GESTOR, CLIENTE]}
+                clienteId: {type: integer, format: int64, minimum: 1, description: Obrigatório somente para CLIENTE.}
+      responses:
+        '201': {description: Conta importada sem retornar credenciais.}
+        '400': {description: Dados ou hash inválidos.}
+        '401': {description: Token ausente, inválido ou sem perfil de gestor.}
+        '403': {description: Conta gestora inexistente, inativa ou bloqueada.}
+        '409': {description: Login ou vínculo duplicado, cliente inexistente ou CPF divergente.}
+        '413': {description: Corpo excede o limite.}
+        '415': {description: Tipo de conteúdo inválido.}
+        '503': {description: Serviço temporariamente indisponível.}
+  /v1/contas:
+    post:
+      summary: Provisiona conta por gestor ativo
+      description: Exige token RS256 de GESTOR emitido pelo Identity e conta de gestor ativa. Para CLIENTE exige clienteId e login com 11 dígitos do CPF; o Identity consulta o Customer com autorização do gestor e compara o documento. O login permanece bloqueado enquanto o status projetado não for ATIVO.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [login, senha, perfil]
+              properties:
+                login: {type: string, minLength: 1, maxLength: 120}
+                senha: {type: string, minLength: 12, maxLength: 1024, format: password}
+                perfil: {type: string, enum: [ATENDENTE, MECANICO, GESTOR, CLIENTE]}
+                clienteId: {type: integer, format: int64, minimum: 1, description: Obrigatório somente para CLIENTE.}
+      responses:
+        '201':
+          description: Conta criada sem retornar credenciais.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: {type: string, format: uuid}
+                  perfil: {type: string}
+        '400': {description: Dados inválidos.}
+        '401': {description: Token ausente, inválido ou sem perfil de gestor.}
+        '403': {description: Conta gestora inexistente, inativa ou bloqueada.}
+        '409': {description: Login ou vínculo duplicado, cliente inexistente ou CPF divergente.}
+        '413': {description: Corpo excede o limite.}
+        '415': {description: Tipo de conteúdo inválido.}
+        '503': {description: Serviço temporariamente indisponível.}
+  /v1/sessoes:
+    post:
+      operationId: criarSessao
+      summary: Autentica uma conta provisionada localmente
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [login, senha]
+              properties:
+                login: {type: string, maxLength: 120}
+                senha: {type: string, format: password, maxLength: 1024}
+      responses:
+        '200':
+          description: Token de acesso assinado, válido por 300 segundos.
+          headers:
+            Cache-Control:
+              schema: {type: string, example: no-store}
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [accessToken, tokenType, expiresIn]
+                properties:
+                  accessToken: {type: string}
+                  tokenType: {type: string, example: Bearer}
+                  expiresIn: {type: integer, example: 300}
+        '400': {description: Requisição inválida.}
+        '401': {description: Credenciais inválidas ou conta indisponível.}
+        '413': {description: Corpo excede 8192 bytes.}
+        '415': {description: Tipo de conteúdo diferente de application/json.}
+        '503': {description: Serviço temporariamente indisponível.}
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

@@ -1,0 +1,5 @@
+CREATE TABLE identity_trocas_senha (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    conta_id UUID NOT NULL REFERENCES identity_contas(id),
+    criado_em TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);

@@ -1,0 +1,52 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: identity
+  labels: {app.kubernetes.io/name: identity}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app.kubernetes.io/name: identity}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: identity}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: identity
+          image: dgcar/identity:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - {name: health, containerPort: 8087}
+          env:
+            - {name: IDENTITY_HEALTH_ENABLED, value: "true"}
+            - name: IDENTITY_JDBC_URL
+              valueFrom: {secretKeyRef: {name: identity-conexoes, key: jdbc-url}}
+            - name: IDENTITY_DB_USER
+              valueFrom: {secretKeyRef: {name: identity-conexoes, key: db-user}}
+            - name: IDENTITY_DB_PASSWORD
+              valueFrom: {secretKeyRef: {name: identity-conexoes, key: db-password}}
+            - name: IDENTITY_RABBIT_URI
+              valueFrom: {secretKeyRef: {name: identity-conexoes, key: rabbit-uri}}
+          startupProbe:
+            httpGet: {path: /live, port: health}
+            periodSeconds: 5
+            failureThreshold: 36
+          livenessProbe:
+            httpGet: {path: /live, port: health}
+            periodSeconds: 10
+          readinessProbe:
+            httpGet: {path: /ready, port: health}
+            periodSeconds: 5
+            timeoutSeconds: 10
+          resources:
+            requests: {cpu: 100m, memory: 192Mi}
+            limits: {cpu: "1", memory: 512Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"]}
