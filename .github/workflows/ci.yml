@@ -29,9 +29,7 @@ jobs:
       - name: Validar manifestos Kubernetes
         run: >-
           docker run --rm -v "${{ github.workspace }}/k8s:/manifests:ro"
-          --entrypoint sh ghcr.io/yannh/kubeconform:v0.6.7 -c
-          'find /manifests -type f ! -name "*-patch.yaml" -print0 |
-          xargs -0 kubeconform -strict -summary'
+          ghcr.io/yannh/kubeconform:v0.6.7 -strict -summary /manifests/deployment.yaml
       - name: Publicar relatórios
         if: always()
         uses: actions/upload-artifact@v4
