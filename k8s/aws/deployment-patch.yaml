@@ -1,0 +1,52 @@
+﻿apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: identity
+spec:
+  template:
+    spec:
+      containers:
+      - name: identity
+        env:
+        - name: IDENTITY_HTTP_LOCAL
+          value: 'true'
+        - name: IDENTITY_HTTP_BIND
+          value: 0.0.0.0
+        - name: IDENTITY_HTTP_PORT
+          value: '8082'
+        - name: IDENTITY_CUSTOMER_URL
+          value: http://customer:8083
+        - name: IDENTITY_PRIVATE_KEY_FILE
+          value: /var/run/identity/private.pem
+        - name: IDENTITY_ISSUER
+          value: null
+          valueFrom:
+            configMapKeyRef:
+              name: identity-runtime
+              key: issuer
+        - name: IDENTITY_AUDIENCE
+          value: null
+          valueFrom:
+            configMapKeyRef:
+              name: identity-runtime
+              key: audience
+        - name: IDENTITY_KEY_ID
+          value: null
+          valueFrom:
+            configMapKeyRef:
+              name: identity-runtime
+              key: key-id
+        ports:
+        - name: http
+          containerPort: 8082
+        volumeMounts:
+        - name: chave-identity
+          mountPath: /var/run/identity
+          readOnly: true
+      volumes:
+      - name: chave-identity
+        secret:
+          secretName: identity-chave-privada
+          items:
+          - key: private.pem
+            path: private.pem
