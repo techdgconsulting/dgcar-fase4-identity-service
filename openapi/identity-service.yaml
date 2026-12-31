@@ -77,8 +77,8 @@ paths:
                   criadoEm: {type: string, format: date-time}
                   origem: {type: string, enum: [NOVA, LEGADO_BCRYPT]}
         '400': {description: Identificador ou parâmetro inválido.}
-        '401': {description: Token ausente, inválido ou sem perfil de gestor.}
-        '403': {description: Gestor inexistente, inativo ou bloqueado.}
+        '401': {description: "Token ausente, inválido ou sem perfil de gestor."}
+        '403': {description: "Gestor inexistente, inativo ou bloqueado."}
         '404': {description: Registro não encontrado.}
         '503': {description: Serviço temporariamente indisponível.}
   /v1/contas/importacoes:
@@ -97,15 +97,15 @@ paths:
               required: [login, senhaHash, perfil]
               properties:
                 login: {type: string, minLength: 1, maxLength: 120}
-                senhaHash: {type: string, format: password, description: Hash BCrypt versão 2a, 2b ou 2y com custo entre 4 e 14.}
+                senhaHash: {type: string, format: password, description: "Hash BCrypt versão 2a, 2b ou 2y com custo entre 4 e 14."}
                 perfil: {type: string, enum: [ATENDENTE, MECANICO, GESTOR, CLIENTE]}
                 clienteId: {type: integer, format: int64, minimum: 1, description: Obrigatório somente para CLIENTE.}
       responses:
         '201': {description: Conta importada sem retornar credenciais.}
         '400': {description: Dados ou hash inválidos.}
-        '401': {description: Token ausente, inválido ou sem perfil de gestor.}
-        '403': {description: Conta gestora inexistente, inativa ou bloqueada.}
-        '409': {description: Login ou vínculo duplicado, cliente inexistente ou CPF divergente.}
+        '401': {description: "Token ausente, inválido ou sem perfil de gestor."}
+        '403': {description: "Conta gestora inexistente, inativa ou bloqueada."}
+        '409': {description: "Login ou vínculo duplicado, cliente inexistente ou CPF divergente."}
         '413': {description: Corpo excede o limite.}
         '415': {description: Tipo de conteúdo inválido.}
         '503': {description: Serviço temporariamente indisponível.}
@@ -139,9 +139,9 @@ paths:
                   id: {type: string, format: uuid}
                   perfil: {type: string}
         '400': {description: Dados inválidos.}
-        '401': {description: Token ausente, inválido ou sem perfil de gestor.}
-        '403': {description: Conta gestora inexistente, inativa ou bloqueada.}
-        '409': {description: Login ou vínculo duplicado, cliente inexistente ou CPF divergente.}
+        '401': {description: "Token ausente, inválido ou sem perfil de gestor."}
+        '403': {description: "Conta gestora inexistente, inativa ou bloqueada."}
+        '409': {description: "Login ou vínculo duplicado, cliente inexistente ou CPF divergente."}
         '413': {description: Corpo excede o limite.}
         '415': {description: Tipo de conteúdo inválido.}
         '503': {description: Serviço temporariamente indisponível.}
