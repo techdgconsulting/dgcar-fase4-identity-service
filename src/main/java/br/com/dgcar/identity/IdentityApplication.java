@@ -23,7 +23,7 @@ public final class IdentityApplication {
         try{
             var env=System.getenv();var db=new PGSimpleDataSource();
             db.setURL(obrigatoria(env,"IDENTITY_JDBC_URL"));db.setUser(obrigatoria(env,"IDENTITY_DB_USER"));db.setPassword(obrigatoria(env,"IDENTITY_DB_PASSWORD"));
-            Flyway.configure().dataSource(db).load().migrate();
+            Flyway.configure().dataSource(db).locations(flywayLocations(env)).load().migrate();
             var repo=new IdentidadeRepository(db,new HashSenha());Thread consumidor=null;ApiLocalIdentity api=null;
             if(env.get("IDENTITY_RABBIT_URI")!=null&&!env.get("IDENTITY_RABBIT_URI").isBlank()){
                 var factory=new ConnectionFactory();factory.setUri(env.get("IDENTITY_RABBIT_URI"));factory.setConnectionTimeout(5000);
@@ -62,6 +62,11 @@ public final class IdentityApplication {
             Runtime.getRuntime().addShutdownHook(new Thread(()->{if(healthFinal!=null)healthFinal.close();if(apiFinal!=null)apiFinal.close();if(consumidorFinal!=null){consumidorFinal.interrupt();try{consumidorFinal.join(10000);}catch(InterruptedException e){Thread.currentThread().interrupt();}}},"identity-shutdown"));
             if(api==null&&consumidor==null)System.out.println("Identity: entradas desativadas");
         }catch(Exception e){System.err.println("Falha ao iniciar Identity: "+e.getClass().getSimpleName());System.exit(1);}
+    }
+    static String[] flywayLocations(Map<String,String> env){
+        if("true".equalsIgnoreCase(env.get("IDENTITY_DEMO_SEED_ENABLED")))
+            return new String[]{"classpath:db/migration","classpath:db/demo-migration"};
+        return new String[]{"classpath:db/migration"};
     }
     static RSAPrivateKey lerChave(Path path)throws Exception{
         String pem=Files.readString(path).trim();
